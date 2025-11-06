@@ -1,50 +1,143 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+SYNC IMPACT REPORT
+==================
+Version Change: [Initial] → 1.0.0
+Modified Principles: N/A (initial constitution)
+Added Sections:
+  - All 5 SOLID principles
+  - Code Quality Standards
+  - Development Workflow
+  - Governance
+Removed Sections: N/A
+Templates Status:
+  ✅ plan-template.md - Constitution Check section compatible
+  ✅ spec-template.md - User story requirements align with SRP/ISP
+  ✅ tasks-template.md - Task organization supports principle compliance
+  ⚠️ Command templates - No command/*.md files found to update
+Follow-up TODOs:
+  - Set RATIFICATION_DATE when constitution is formally adopted
+-->
+
+# my-app Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Single Responsibility Principle (SRP)
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+Each class, module, or function MUST have one and only one reason to change.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+**Rules**:
+- Every class/module addresses exactly one concern or abstraction
+- If describing a component requires "and", it likely violates SRP
+- Separate business logic from infrastructure concerns (data access, I/O, etc.)
+- Split large modules by responsibility axis, not just size
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+**Rationale**: SRP ensures maintainability by preventing ripple effects. When business
+rules change, only business logic modules need updates. When storage mechanisms change,
+only data access layers are affected. This principle is the foundation of clean architecture.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### II. Open/Closed Principle (OCP)
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Software entities MUST be open for extension but closed for modification.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+**Rules**:
+- Use abstractions (interfaces, protocols) to define contracts
+- Extend behavior via inheritance, composition, or strategy patterns—not by editing existing code
+- New requirements should add new classes, not modify existing stable ones
+- Prefer dependency injection over hardcoded dependencies
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+**Rationale**: Modifying working code introduces regression risk. OCP enables adding
+features by composing new implementations without touching battle-tested code. This is
+achieved through polymorphism and abstraction layers.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### III. Liskov Substitution Principle (LSP)
+
+Subtypes MUST be substitutable for their base types without altering correctness.
+
+**Rules**:
+- Derived classes must honor all contracts (preconditions, postconditions, invariants) of base classes
+- Do not strengthen preconditions or weaken postconditions in subclasses
+- Avoid overriding methods to throw exceptions the base type doesn't declare
+- If you cannot use a subclass everywhere the base class is expected, redesign the hierarchy
+
+**Rationale**: LSP ensures polymorphism works correctly. Violating LSP forces clients
+to perform type-checking or special-casing, defeating the purpose of abstraction and
+leading to fragile code.
+
+### IV. Interface Segregation Principle (ISP)
+
+Clients MUST NOT be forced to depend on interfaces they do not use.
+
+**Rules**:
+- Split large interfaces into smaller, client-specific contracts
+- A class should implement only the methods it actually needs
+- Prefer multiple focused interfaces over one monolithic interface
+- If an interface has optional methods, it's a design smell—split it
+
+**Rationale**: Fat interfaces create unnecessary coupling. A client depending on
+methods it doesn't use is vulnerable to changes in those methods. ISP promotes
+cohesion and minimizes the blast radius of changes.
+
+### V. Dependency Inversion Principle (DIP)
+
+High-level modules MUST NOT depend on low-level modules; both MUST depend on abstractions.
+
+**Rules**:
+- Depend on interfaces/protocols, not concrete implementations
+- Inject dependencies via constructors or setters (Dependency Injection)
+- Business logic should never import infrastructure libraries directly
+- Use adapters/ports to isolate external dependencies (databases, APIs, file systems)
+
+**Rationale**: DIP inverts control flow to match semantic dependency flow. It enables
+testability (mock implementations), flexibility (swap implementations), and adherence
+to clean architecture (core logic isolated from frameworks and tools).
+
+## Code Quality Standards
+
+**Testability**:
+- All business logic MUST be unit-testable in isolation
+- Test doubles (mocks, stubs, fakes) MUST be trivial to create due to DIP
+- Aim for >80% code coverage on core logic; 100% on critical paths
+
+**Readability**:
+- Code MUST be self-documenting; comments explain "why", not "what"
+- Function/method length SHOULD NOT exceed 20–30 lines
+- Cyclomatic complexity SHOULD remain below 10 per function
+
+**Immutability**:
+- Prefer immutable data structures and pure functions where feasible
+- Side effects MUST be isolated and clearly marked (e.g., I/O operations)
+
+## Development Workflow
+
+**Code Reviews**:
+- All changes require review by at least one peer
+- Reviewers MUST verify adherence to all five SOLID principles
+- Reject changes that violate SRP, OCP, LSP, ISP, or DIP unless exceptional justification is documented
+
+**Refactoring Discipline**:
+- Red-Green-Refactor cycle: write failing test, make it pass, refactor while tests stay green
+- Refactoring MUST NOT change observable behavior (validated by existing test suite)
+
+**Documentation**:
+- Public APIs require examples and contract documentation (pre/post-conditions)
+- Architectural Decision Records (ADRs) MUST be created for principle trade-offs
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+**Amendment Procedure**:
+- Proposed changes to this constitution require a written rationale
+- Changes affecting core principles (I-V) require approval from project maintainers
+- All amendments MUST include a migration plan if existing code is non-compliant
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Versioning Policy**:
+- MAJOR version: removal or redefinition of a core principle
+- MINOR version: new sections or expanded guidance added
+- PATCH version: clarifications, wording improvements, typo fixes
+
+**Compliance Review**:
+- Constitution compliance MUST be checked during code reviews
+- Violations require either code correction or a documented exception with ADR
+- Quarterly audits to identify systemic violations and update guidance
+
+**Version**: 1.0.0 | **Ratified**: 2025-11-06 | **Last Amended**: 2025-11-06
