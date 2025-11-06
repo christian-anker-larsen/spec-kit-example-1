@@ -1,0 +1,465 @@
+openapi: 3.0.3
+info:
+  title: Sponsor Image Carousel API
+  description: |
+    REST API for managing sponsor images in a community hall carousel application.
+    Provides endpoints for image upload, deletion, listing, and carousel display.
+  version: 1.0.0
+  contact:
+    name: Community Hall Admin
+    email: admin@communityapp.local
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+  - url: https://carousel.communityapp.local
+    description: Production server
+
+tags:
+  - name: Display
+    description: Public carousel display endpoints (no authentication required)
+  - name: Admin
+    description: Admin endpoints for image management (authentication required)
+  - name: Authentication
+    description: Login and session management
+
+paths:
+  # ============================================================================
+  # DISPLAY ENDPOINTS (Public)
+  # ============================================================================
+  
+  /display:
+    get:
+      summary: Carousel display page
+      description: |
+        Renders the full-screen carousel view with all sponsor images.
+        Automatically rotates images every 5 seconds. No authentication required.
+      operationId: getCarouselDisplay
+      tags:
+        - Display
+      responses:
+        '200':
+          description: HTML page with carousel view
+          content:
+            text/html:
+              schema:
+                type: string
+                example: |
+                  <!DOCTYPE html>
+                  <html>
+                  <head><title>Sponsor Carousel</title></head>
+                  <body>
+                    <div class="carousel-container">
+                      <!-- Images rendered here -->
+                    </div>
+                  </body>
+                  </html>
+
+  /api/carousel/images:
+    get:
+      summary: Get carousel images (JSON)
+      description: |
+        Returns list of sponsor images for carousel display in JSON format.
+        Useful for AJAX refresh or headless clients.
+      operationId: getCarouselImages
+      tags:
+        - Display
+      responses:
+        '200':
+          description: List of carousel images with blob URLs (including SAS tokens)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CarouselImageDto'
+              example:
+                - url: "https://storage.azure.com/sponsor-images/123e4567.jpg?sv=2021&sig=abc..."
+                  filename: "acme-corp-logo.jpg"
+                  contentType: "image/jpeg"
+                - url: "https://storage.azure.com/sponsor-images/987fcdeb.png?sv=2021&sig=def..."
+                  filename: "local-bakery.png"
+                  contentType: "image/png"
+
+  # ============================================================================
+  # AUTHENTICATION ENDPOINTS
+  # ============================================================================
+  
+  /login:
+    get:
+      summary: Login page
+      description: Displays the login form for admin authentication
+      operationId: getLoginPage
+      tags:
+        - Authentication
+      responses:
+        '200':
+          description: HTML login form
+          content:
+            text/html:
+              schema:
+                type: string
+
+    post:
+      summary: Authenticate user
+      description: |
+        Processes login credentials. On success, creates a session and redirects to /admin.
+        On failure, returns to login page with error message.
+      operationId: authenticateUser
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 50
+                  example: "admin"
+                password:
+                  type: string
+                  minLength: 8
+                  example: "admin123"
+      responses:
+        '302':
+          description: Redirect to /admin on success or /login?error on failure
+          headers:
+            Location:
+              schema:
+                type: string
+                example: "/admin"
+            Set-Cookie:
+              schema:
+                type: string
+                example: "JSESSIONID=A1B2C3D4; Path=/; HttpOnly; SameSite=Lax"
+
+  /logout:
+    post:
+      summary: Logout user
+      description: Invalidates the current session and redirects to login page
+      operationId: logoutUser
+      tags:
+        - Authentication
+      security:
+        - cookieAuth: []
+      responses:
+        '302':
+          description: Redirect to /login?logout
+          headers:
+            Location:
+              schema:
+                type: string
+                example: "/login?logout"
+
+  # ============================================================================
+  # ADMIN ENDPOINTS (Authenticated)
+  # ============================================================================
+  
+  /admin:
+    get:
+      summary: Admin dashboard
+      description: |
+        Displays the admin interface with image upload form and list of uploaded images.
+        Requires authentication.
+      operationId: getAdminDashboard
+      tags:
+        - Admin
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: HTML admin dashboard
+          content:
+            text/html:
+              schema:
+                type: string
+        '302':
+          description: Redirect to /login if not authenticated
+          headers:
+            Location:
+              schema:
+                type: string
+                example: "/login"
+
+  /admin/images:
+    get:
+      summary: List all images (JSON)
+      description: |
+        Returns list of all sponsor images with metadata (for admin view).
+        Requires authentication.
+      operationId: listImages
+      tags:
+        - Admin
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List of images with metadata
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImageResponse'
+              example:
+                - id: 1
+                  filename: "acme-corp-logo.jpg"
+                  fileSize: 2457600
+                  contentType: "image/jpeg"
+                  uploadedAt: "2025-11-06T14:30:00Z"
+                  uploadedByUsername: "admin"
+                - id: 2
+                  filename: "local-bakery.png"
+                  fileSize: 1048576
+                  contentType: "image/png"
+                  uploadedAt: "2025-11-06T15:45:00Z"
+                  uploadedByUsername: "hallmanager"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /admin/upload:
+    post:
+      summary: Upload sponsor image
+      description: |
+        Uploads a new sponsor image. Validates file size (max 4MB) and type (JPEG, PNG, GIF, WebP).
+        Stores binary in Azure Blob Storage and metadata in database.
+      operationId: uploadImage
+      tags:
+        - Admin
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Image file (max 4MB, JPEG/PNG/GIF/WebP)
+            encoding:
+              file:
+                contentType: image/jpeg, image/png, image/gif, image/webp
+      responses:
+        '302':
+          description: Redirect to /admin with success message
+          headers:
+            Location:
+              schema:
+                type: string
+                example: "/admin"
+        '400':
+          description: Validation error (file too large, invalid type, etc.)
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "Error: File exceeds 4MB limit"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Server error (Azure upload failed, database error)
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "Error: Failed to upload image. Please try again."
+
+  /admin/images/{id}:
+    delete:
+      summary: Delete sponsor image
+      description: |
+        Deletes a sponsor image by ID. Removes blob from Azure Storage and metadata from database.
+        Shows confirmation prompt before deletion (handled by frontend JavaScript).
+      operationId: deleteImage
+      tags:
+        - Admin
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Sponsor image ID
+          schema:
+            type: integer
+            format: int64
+            example: 1
+      responses:
+        '302':
+          description: Redirect to /admin with success message
+          headers:
+            Location:
+              schema:
+                type: string
+                example: "/admin"
+        '404':
+          description: Image not found
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "Error: Image not found"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Server error (Azure deletion failed, database error)
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "Error: Failed to delete image. Please try again."
+
+# ==============================================================================
+# COMPONENTS
+# ==============================================================================
+
+components:
+  schemas:
+    CarouselImageDto:
+      type: object
+      description: Image data for carousel display (public view)
+      required:
+        - url
+        - filename
+        - contentType
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Azure Blob Storage URL with SAS token (1-hour expiry)
+          example: "https://storage.azure.com/sponsor-images/123e4567.jpg?sv=2021&sig=abc..."
+        filename:
+          type: string
+          description: Original filename (used for alt text)
+          maxLength: 255
+          example: "acme-corp-logo.jpg"
+        contentType:
+          type: string
+          description: MIME type
+          enum:
+            - image/jpeg
+            - image/png
+            - image/gif
+            - image/webp
+          example: "image/jpeg"
+
+    ImageResponse:
+      type: object
+      description: Image metadata for admin view
+      required:
+        - id
+        - filename
+        - fileSize
+        - contentType
+        - uploadedAt
+        - uploadedByUsername
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique image identifier
+          example: 1
+        filename:
+          type: string
+          description: Original filename
+          maxLength: 255
+          example: "acme-corp-logo.jpg"
+        fileSize:
+          type: integer
+          format: int64
+          description: File size in bytes
+          minimum: 1
+          maximum: 4194304
+          example: 2457600
+        contentType:
+          type: string
+          description: MIME type
+          enum:
+            - image/jpeg
+            - image/png
+            - image/gif
+            - image/webp
+          example: "image/jpeg"
+        uploadedAt:
+          type: string
+          format: date-time
+          description: Upload timestamp (ISO 8601, UTC)
+          example: "2025-11-06T14:30:00Z"
+        uploadedByUsername:
+          type: string
+          description: Username of admin who uploaded (or "System")
+          example: "admin"
+
+    ErrorResponse:
+      type: object
+      description: Error response (for potential JSON API endpoints)
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code
+          example: "VALIDATION_ERROR"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "File exceeds 4MB limit"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2025-11-06T14:30:00Z"
+
+  responses:
+    Unauthorized:
+      description: User not authenticated (redirect to login)
+      headers:
+        Location:
+          schema:
+            type: string
+            example: "/login"
+
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: |
+        Session-based authentication using Spring Security.
+        Session cookie is set by /login endpoint and validated on all /admin/* endpoints.
+
+security:
+  - cookieAuth: []
+
+# ==============================================================================
+# ADDITIONAL NOTES
+# ==============================================================================
+
+# SOLID Compliance:
+# - Interface Segregation: Separate endpoints for display vs admin (ISP)
+# - Single Responsibility: Each endpoint has one purpose (SRP)
+# - Open/Closed: Can add new endpoints without modifying existing (OCP)
+# - Dependency Inversion: Controllers depend on service interfaces (DIP)
+
+# Performance Considerations:
+# - SAS token expiry: 1 hour (balance security vs cache efficiency)
+# - Image caching: Set Cache-Control headers for blob URLs
+# - Pagination: Not needed (max 100 images, small dataset)
+
+# Security:
+# - CSRF protection: Enabled for POST/DELETE (Spring Security default)
+# - Session timeout: 30 minutes (configured in application.yml)
+# - SAS tokens: Limit Azure Blob access duration
+# - Input validation: File size, type, filename sanitization
